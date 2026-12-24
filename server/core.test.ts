@@ -29,6 +29,12 @@ test('ordena por suma y conserva tiempos de cada origen', () => {
   assert.equal(result.incomplete, false);
 });
 
+test('conserva todos los candidatos válidos para comparar los tres criterios', () => {
+  const many = Array.from({ length: 7 }, (_, i) => ({ id: String(i), name: String(i), lat: 25.7, lon: -100.3 }));
+  const result = rankPlaces(many, [many.map((_, i) => ({ time: i + 1 })), many.map((_, i) => ({ time: 10 - i }))], 2);
+  assert.equal(result.places.length, 7);
+});
+
 test('distingue rutas inexistentes, celdas inválidas y matriz truncada', () => {
   assert.deepEqual(rankPlaces(places, [[{ time: null }, { time: 2 }], [{ time: 1 }, { time: 3 }]], 2).places.map(p => p.id), ['b']);
   assert.equal(rankPlaces(places, [[{ time: null }, { time: 2 }], [{}, { time: 3 }]], 2).incomplete, true);

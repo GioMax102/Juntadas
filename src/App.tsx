@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { resultArea, type Point } from './geometry';
+import { rankPlaces, score, type Criterion, type Place } from './ranking';
 
 type Origin = Point & { label: string };
-type Place = Point & { id: string; name: string; times: number[]; total: number };
 type SearchResult = Point & { label: string };
 type Route = { geometry: GeoJSON.LineString };
 const colors = ['#80bdff', '#ff9c85', '#83dfbc', '#daa0f3', '#ffd28c', '#f08cae', '#a4baff', '#f4b77e', '#a0e294', '#d9baf5'];
 const mapKey = import.meta.env.VITE_GEOAPIFY_API_KEY as string | undefined;
 const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
+const criteria: { value: Criterion; title: string; description: string; metric: string }[] = [
+  { value: 'total', title: 'Menor tiempo total', description: 'Minimiza la suma de los trayectos.', metric: 'tiempo total' },
+  { value: 'maximum', title: 'Menor tiempo máximo', description: 'Minimiza el trayecto más largo.', metric: 'trayecto más largo' },
+  { value: 'difference', title: 'Tiempos más parecidos', description: 'Minimiza la diferencia entre el trayecto más largo y el más corto.', metric: 'diferencia' },
+];
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
@@ -107,7 +112,10 @@ export default function App() {
   const [matches, setMatches] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [calculating, setCalculating] = useState(false);
-  const [places, setPlaces] = useState<Place[]>([]);
+  const [candidates, setCandidates] = useState<Place[]>([]);
+  const [criterion, setCriterion] = useState<Criterion>('total');
+  const places = useMemo(() => rankPlaces(candidates, criterion), [candidates, criterion]);
+  const selectedCriterion = criteria.find((item) => item.value === criterion)!;
   const [selected, setSelected] = useState<string | null>(null);
   const [incomplete, setIncomplete] = useState(false);
   const [error, setError] = useState('');
@@ -132,7 +140,7 @@ export default function App() {
     revision.current += 1;
     clearRoutes();
     setOrigins(update);
-    setPlaces([]); setSelected(null); setIncomplete(false); setError(''); setCalculating(false);
+    setCandidates([]); setSelected(null); setIncomplete(false); setError(''); setCalculating(false);
   };
   const addPoint = useCallback((point: Point) => {
     if (origins.length >= 10) { setError('Puedes agregar hasta 10 orígenes.'); return; }
@@ -160,18 +168,24 @@ export default function App() {
     if (origins.length < 2) return;
     const currentRevision = ++revision.current;
     clearRoutes();
-    setCalculating(true); setError(''); setPlaces([]); setSelected(null); setIncomplete(false);
+    setCalculating(true); setError(''); setCandidates([]); setSelected(null); setIncomplete(false);
     try {
       const response = await request<{ places: Place[]; incomplete: boolean }>('/api/calculate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ origins: origins.map(({ lat, lon }) => ({ lat, lon })) }),
       });
       if (revision.current !== currentRevision) return;
-      setPlaces(response.places); setIncomplete(response.incomplete); setSelected(response.places[0]?.id ?? null);
+      setCandidates(response.places); setIncomplete(response.incomplete); setSelected(rankPlaces(response.places, criterion)[0]?.id ?? null);
       if (!response.places.length) setError('No encontramos lugares disponibles para todas las ubicaciones.');
     } catch (err) {
       if (revision.current === currentRevision) setError(err instanceof Error ? err.message : 'No se pudo calcular el encuentro.');
     } finally { if (revision.current === currentRevision) setCalculating(false); }
+  }
+
+  function changeCriterion(value: Criterion) {
+    clearRoutes();
+    setCriterion(value);
+    setSelected(rankPlaces(candidates, value)[0]?.id ?? null);
   }
 
   async function showRoutes() {
@@ -219,10 +233,16 @@ export default function App() {
         {error && <p className="error" role="alert">{error}</p>}
         {(places.length > 0 || incomplete) && <section className="results" aria-labelledby="results-title">
           <div className="section-heading"><div><span className="step">02</span><h2 id="results-title">Opciones para reunirse</h2></div></div>
-          <p className="helper">Ordenadas por la suma de los tiempos de viaje. El mejor resultado depende de los lugares encontrados.</p>
+          <fieldset className="criteria"><legend>¿Cómo elegimos el punto?</legend>
+            {criteria.map((item) => <label key={item.value} className={criterion === item.value ? 'active' : ''}>
+              <input type="radio" name="criterion" value={item.value} checked={criterion === item.value} onChange={() => changeCriterion(item.value)} />
+              <span><strong>{item.title}</strong><small>{item.description}</small></span>
+            </label>)}
+          </fieldset>
+          <p className="helper">{selectedCriterion.description} Los resultados dependen de los lugares encontrados; cambiar el criterio no consume consultas adicionales.</p>
           {incomplete && <p className="warning" role="status">El cálculo está incompleto. Estas opciones son provisionales.</p>}
           <ol className="result-list">{places.map((place, index) => <li key={place.id} className={selected === place.id ? 'active' : ''}>
-            <button className="result-select" onClick={() => selectPlace(place.id)} aria-pressed={selected === place.id}><span className="result-number">{index + 1}</span><span className="result-name"><strong>{place.name}</strong><small>{index === 0 ? 'MENOR TIEMPO TOTAL' : 'OPCIÓN DE ENCUENTRO'}</small></span><span className="total">{minutes(place.total)}<small>en total</small></span></button>
+            <button className="result-select" onClick={() => selectPlace(place.id)} aria-pressed={selected === place.id}><span className="result-number">{index + 1}</span><span className="result-name"><strong>{place.name}</strong><small>{index === 0 ? 'MEJOR OPCIÓN' : 'OPCIÓN DE ENCUENTRO'}</small></span><span className="total">{minutes(score(place, criterion))}<small>{selectedCriterion.metric}</small></span></button>
             <div className="result-details"><div>{place.times.map((time, i) => <span key={i}><i style={{ background: colors[i % colors.length] }} />Origen {i + 1}: {minutes(time)}</span>)}</div><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.lat},${place.lon}`)}`} target="_blank" rel="noopener noreferrer">Abrir en Google Maps ↗</a></div>
           </li>)}</ol>
           <button className="routes-button" type="button" onClick={showRoutes} disabled={loadingRoutes || !selected || !mapKey}>{loadingRoutes ? 'Cargando rutas…' : routes.length ? 'Actualizar rutas' : 'Mostrar rutas en el mapa'}</button>

@@ -59,7 +59,7 @@ export function rankPlaces(places: Place[], matrix: unknown, originCount: number
     return [{ ...place, times, total: times.reduce((sum, time) => sum + time, 0) }];
   });
   ranked.sort((a, b) => a.total - b.total || a.id.localeCompare(b.id));
-  return { places: ranked.slice(0, 5), incomplete };
+  return { places: ranked, incomplete };
 }
 
 export function routeGeometry(data: unknown): { type: 'LineString'; coordinates: Coordinate[] } {

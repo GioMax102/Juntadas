@@ -1,6 +1,6 @@
 # Juntadas
 
-Aplicación web de uso personal para encontrar hasta cinco lugares de reunión en el área metropolitana de Monterrey. Compara el tiempo estimado en automóvil desde dos a diez ubicaciones y ordena las opciones por la suma de los tiempos de viaje.
+Aplicación web de uso personal para encontrar hasta cinco lugares de reunión en el área metropolitana de Monterrey. Compara el tiempo estimado en automóvil desde dos a diez ubicaciones y permite ordenar las opciones con tres criterios de centralidad.
 
 ## Requisitos
 
@@ -32,12 +32,20 @@ npm run build  # comprobación de tipos y compilación de la interfaz
 
 1. Agrega entre dos y diez ubicaciones haciendo clic en el mapa o buscando y seleccionando una dirección. El servidor comprueba que cada origen esté dentro de los once municipios acordados.
 2. Geoapify Places busca un conjunto limitado de hasta 20 lugares de categorías recreativas existentes dentro de un radio de 20 km alrededor del promedio geográfico de los orígenes. Se filtran los lugares fuera de la zona; la búsqueda no cubre todos los establecimientos ni garantiza encontrar el mejor lugar de todos los municipios.
-3. Geoapify Route Matrix calcula un tiempo de viaje por automóvil desde cada origen hasta cada candidato, usando tráfico `approximated`. Se suman los tiempos por lugar y se presentan hasta cinco opciones en orden ascendente. Un resultado incompleto se indica al usuario.
+3. Geoapify Route Matrix calcula un tiempo de viaje por automóvil desde cada origen hasta cada candidato, usando tráfico `approximated`. Se conservan los tiempos de todos los candidatos válidos y se presentan hasta cinco opciones según el criterio seleccionado. Un resultado incompleto se indica al usuario.
 4. El área en el mapa agrupa visualmente las opciones mostradas. No es una isócrona ni una garantía de que todos sus puntos tengan la misma accesibilidad. Cada opción tiene un enlace que abre sus coordenadas en Google Maps; puede mostrar un marcador sin la ficha del negocio. El botón «Mostrar rutas en el mapa» solicita una ruta por origen hacia la opción seleccionada y consume créditos adicionales.
 
 La aplicación no conoce el algoritmo interno de Geoapify. Los tiempos son estimaciones de tráfico aproximado: **no usan tráfico en vivo ni una fecha u hora de salida**. Tampoco consideran un transporte distinto por persona en esta versión.
 
-La búsqueda consulta hasta 20 candidatos por cálculo en un radio de 20 km y un máximo de 10 orígenes. Geoapify exige categorías para la búsqueda y puede omitir lugares sin etiquetas apropiadas. Como la consulta está limitada, el primer resultado es el mejor de los candidatos recuperados y evaluados, no necesariamente de toda la ciudad. Las rutas pueden cruzar otros municipios para llegar a un lugar admitido.
+Tras un solo cálculo puedes cambiar de criterio sin nuevas consultas de lugares ni de matriz:
+
+- **Menor tiempo total:** minimiza la suma de los tiempos de todos los participantes.
+- **Menor tiempo máximo:** minimiza el trayecto de la persona que más tarda.
+- **Tiempos más parecidos:** minimiza la diferencia entre el tiempo más largo y el más corto. Puede favorecer tiempos similares incluso si todos son largos.
+
+Los empates se resuelven por menor suma de tiempos y después por identificador. Al cambiar de criterio se actualizan las opciones y el área; las rutas dibujadas se limpian y solicitarlas de nuevo consume créditos.
+
+La búsqueda consulta hasta 20 candidatos por cálculo en un radio de 20 km y un máximo de 10 orígenes. Geoapify exige categorías para la búsqueda y puede omitir lugares sin etiquetas apropiadas. Como la consulta está limitada, el primer resultado es el mejor según el criterio elegido entre los candidatos recuperados y evaluados, no necesariamente de toda la ciudad. Las rutas pueden cruzar otros municipios para llegar a un lugar admitido.
 
 ## Cobertura y datos
 

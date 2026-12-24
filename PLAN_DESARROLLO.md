@@ -6,10 +6,10 @@ Estado: plan aprobado; implementación inicial en desarrollo y documentada en RE
 
 Construir una aplicación web de uso personal para encontrar varias opciones de puntos de interés centrales entre dos o más ubicaciones del área metropolitana de Monterrey, México. Cada ubicación se introducirá colocando un punto en el mapa o escribiendo una dirección.
 
-- **Centralidad:** minimizar la suma de los tiempos estimados de traslado de todas las personas.
+- **Centralidad:** tras una sola consulta de lugares y matriz, elegir entre minimizar la suma de tiempos, minimizar el mayor tiempo individual o minimizar la diferencia entre el mayor y el menor tiempo. Se conservan todos los candidatos válidos para poder compararlos sin repetir consultas.
 - **Transporte:** cada participante se modela de forma independiente. En la primera versión el único medio disponible es automóvil; no hace falta un selector hasta que se agreguen otros medios.
 - **Momento y tráfico:** Geoapify Free ofrece estimaciones con tráfico aproximado, independientes de la fecha y hora; no representa el tráfico en vivo. La elección acepta esa limitación. Se omite el selector opcional de fecha y hora, con tu confirmación, y se muestra que se trata de una estimación general.
-- **Resultado:** mostrar varias opciones ordenadas por la suma de tiempos y dibujar un área que las agrupe, con las precisiones de las secciones 5 y 6. No construir una base de datos propia de lugares ni un sistema de categorización desde cero. Usar categorías recreativas ya etiquetadas por el proveedor solo cuando resulte sencillo y esté permitido; no crear clasificación propia; Geoapify Places exige categorías y puede omitir lugares sin etiquetas apropiadas.
+- **Resultado:** mostrar varias opciones ordenadas según el criterio seleccionado y dibujar un área que las agrupe, con las precisiones de las secciones 5 y 6. No construir una base de datos propia de lugares ni un sistema de categorización desde cero. Usar categorías recreativas ya etiquetadas por el proveedor solo cuando resulte sencillo y esté permitido; no crear clasificación propia; Geoapify Places exige categorías y puede omitir lugares sin etiquetas apropiadas.
 - **Visual:** priorizar mapa y resultados; agregar rutas, colores y animaciones solo si pueden integrarse con poco esfuerzo y sin comprometer el límite gratuito. La animación no debe fingir que muestra el algoritmo real.
 - **Proveedor y presupuesto:** Geoapify Free sin tarjeta, aceptando sus límites; el plan no se cambia a uno de pago automáticamente. El uso del proveedor está sujeto a su cuota gratuita y a las condiciones vigentes.
 
@@ -21,7 +21,7 @@ Los 11 municipios de Nuevo León para el alcance inicial son: **Apodaca, Escobed
 
 - **Fecha y hora:** se omite el selector y se indica que los tiempos son aproximados, sin tráfico en vivo.
 - **Ubicaciones:** los orígenes y lugares sugeridos estarán dentro de los 11 municipios; se mostrará un mensaje para un origen exterior. Una ruta podrá cruzar otros municipios si es necesario.
-- **Opciones:** mostrar hasta cinco lugares ordenados por suma de tiempos y agrupar visualmente los que se muestran; si hay menos, mostrar los disponibles. Cinco es un límite de presentación, no de candidatos evaluados ni una garantía de exhaustividad.
+- **Opciones:** mostrar hasta cinco lugares ordenados por el criterio elegido y agrupar visualmente los que se muestran; si hay menos, mostrar los disponibles. Cinco es un límite de presentación, no de candidatos evaluados ni una garantía de exhaustividad.
 - **Enlace externo:** se consultó si puede abrirse cada punto mediante un enlace de «Google Play». Si la intención es **Google Maps**, es posible generar un enlace por coordenadas sin clave ni facturación de Google; sin solicitar una clave de Google. El usuario confirmó que se refiere a Google Maps; el enlace abre el punto, pero no garantiza mostrar la ficha exacta del negocio. [Documentación de Maps URLs](https://developers.google.com/maps/documentation/urls/get-started).
 
 Las rutas, colores y animaciones se intentarán solo si integrarlos y consumirlos resulta sencillo y cabe en el plan gratuito. Las categorías de ejemplo son restaurantes, antros, parques, museos, centros comerciales y cines; dependen de etiquetas ya existentes y de la cobertura del proveedor.
@@ -87,14 +87,16 @@ La búsqueda de Geoapify Places devuelve candidatos según los filtros, el área
 
 Sean `n` orígenes y `m` lugares candidatos. Para cada origen `i` y candidato `p`, calcular `T[i,p]`, duración estimada **desde el origen hasta el lugar**, usando el perfil de automóvil y el modelo de tráfico aproximado. La matriz tiene `n × m` elementos; por ejemplo, 3 personas y 20 candidatos requieren 60 estimaciones de trayecto. Si el proveedor impone límites por petición, dividir en lotes y mantener los índices origen–destino. Diferenciar error de la petición, error individual y ruta inexistente; nunca sustituirlos por cero.
 
-Criterio acordado: calcular la suma de tiempos de cada candidato y ordenar de menor a mayor. El primer lugar es el que minimiza el tiempo total **entre los candidatos recuperados y evaluados**:
+Los criterios ordenan los candidatos válidos por suma, máximo o diferencia entre máximo y mínimo de los tiempos, respectivamente. Se muestran hasta cinco; el primero es el mejor según el criterio elegido **entre los candidatos recuperados y evaluados**:
 
 ```text
-puntuación[p] = suma(T[i,p] para cada origen i)
-opciones = candidatos con tiempos válidos para todos, ordenados por puntuación ascendente
+total[p] = suma(T[i,p])
+máximo[p] = max(T[i,p])
+diferencia[p] = max(T[i,p]) - min(T[i,p])
+opciones = hasta 5 candidatos válidos, ordenados por el criterio elegido
 ```
 
-En caso de empate usar un desempate estable basado en el identificador del proveedor, sin atribuirle un significado de calidad. Con tiempos `[10, 30]` para A y `[22, 22]` para B, A ocupa el primer lugar (40 frente a 44 minutos en total), aunque una persona tarde más en llegar a A. Mostrar los tiempos individuales además de la suma. La suma no garantiza equidad ni que los tiempos sean similares.
+En caso de empate se prioriza la menor suma de tiempos y después el identificador del proveedor, sin atribuirle un significado de calidad. Minimizar la diferencia puede dar preferencia a trayectos igualmente largos. Con tiempos `[10, 30]` para A y `[22, 22]` para B, A ocupa el primer lugar con el criterio de suma (40 frente a 44 minutos en total), aunque una persona tarde más en llegar a A. Mostrar los tiempos individuales además de la suma. La suma no garantiza equidad ni que los tiempos sean similares.
 
 Un candidato con una ruta confirmada como inexistente para alguien no es elegible. Si falla una consulta de algún candidato, su puntuación queda desconocida: no se puede garantizar que el mejor candidato evaluado sea el mejor de los recuperados. Informar que el cálculo quedó incompleto y, si se muestra un resultado provisional, identificarlo como tal. Si no hay candidatos o todos son inalcanzables, informar el motivo; no confundir errores del proveedor con ausencia de rutas. Sumar la matriz toma `O(n × m)` y ordenar `m` candidatos toma `O(m log m)`; la obtención de rutas y candidatos domina costo y latencia.
 
@@ -104,7 +106,7 @@ Geoapify Route Matrix devuelve tiempos y distancias para combinaciones de oríge
 
 Las imágenes y la explicación del usuario inspiran un mapa oscuro de alto contraste, participantes con colores y etiquetas y rutas que convergen en el lugar. Adaptar esa dirección visual a Monterrey sin copiar los nombres ni las ubicaciones de ejemplo.
 
-- Mostrar varias opciones ordenadas, su suma y los tiempos por origen; distinguir el mejor lugar recuperado. Dibujar una **envolvente visual** de las opciones destacadas cuando haya suficientes puntos; con una o dos, usar una indicación visual equivalente y etiquetada. Agrupar hasta cinco resultados mostrados; el tratamiento geométrico exacto se definirá mediante pruebas. Esta área agrupa marcadores: no representa una isócrona, todos los lugares existentes ni una región óptima demostrada. Distinguirla del área usada para buscar candidatos.
+- Mostrar varias opciones ordenadas según el criterio, su puntuación y los tiempos por origen; distinguir el mejor lugar recuperado. Dibujar una **envolvente visual** de las opciones destacadas cuando haya suficientes puntos; con una o dos, usar una indicación visual equivalente y etiquetada. Agrupar hasta cinco resultados mostrados; el tratamiento geométrico exacto se definirá mediante pruebas. Esta área agrupa marcadores: no representa una isócrona, todos los lugares existentes ni una región óptima demostrada. Distinguirla del área usada para buscar candidatos.
 - Cuando el proveedor y el presupuesto lo permitan con poco trabajo, solicitar y dibujar una ruta por origen hasta una opción seleccionada. Mostrar un error de rutas de forma separada si la selección de lugares sí se calculó. Los colores facilitan seguirlas, pero no deben ser la única señal.
 - Si la integración es ligera, animar los marcadores y el trazado progresivo de las polilíneas ya recibidas. Es una **ilustración posterior al cálculo**, no una reproducción de las calles examinadas, las convergencias reales ni los pasos de A*/Dijkstra: los servicios pueden no entregar ese historial. Respetar la preferencia de movimiento reducido. La exploración real de todas las calles y zonas multicolor de búsqueda requieren datos y trabajo adicionales; omitirlas si no resultan sencillas.
 - Dar controles claros para agregar y corregir ubicaciones, iniciar el cálculo y seleccionar opciones; no mostrar selector de fecha y hora. Atender carga, dirección ambigua, fallo, falta de rutas o lugares y límites de la búsqueda.
@@ -119,7 +121,7 @@ Un contrato interno inicial, a ajustar después de las decisiones:
 ```text
 Entrada: dos o más ubicaciones {latitud, longitud, medio: automóvil}.
 Salida: opciones [{identificador, nombre, coordenadas, tiempos por origen, suma}],
-        ordenadas por suma, y alcance de candidatos consultados.
+        para que la interfaz ordene hasta cinco por el criterio elegido.
 Errores: entrada inválida, sin candidatos, sin rutas completas o servicio no disponible.
 ```
 
