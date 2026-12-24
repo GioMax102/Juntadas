@@ -28,6 +28,19 @@ npm test       # pruebas automatizadas
 npm run build  # comprobación de tipos y compilación de la interfaz
 ```
 
+### Servidor con Docker
+
+Con Docker instalado y `.env` configurado, ejecuta desde la raíz del repositorio:
+
+```bash
+docker build -t juntadas-api .
+docker run --rm --name juntadas-api --env-file .env -p 127.0.0.1:3001:3001 juntadas-api
+```
+
+En otra terminal, inicia la interfaz con `npx vite --host 127.0.0.1` y abre la URL indicada. No ejecutes `npm run dev` al mismo tiempo, pues también inicia la API en el puerto 3001. Detén el contenedor con Ctrl+C. El archivo `.env` se pasa al contenedor al ejecutarlo y queda fuera del contexto de construcción y de la imagen. El puerto se publica solo en la máquina local.
+
+Docker encapsula únicamente la API para ejecución local. En Vercel, las rutas de la API siguen ejecutándose como Functions; este Dockerfile no cambia el despliegue público.
+
 ## Cómo se calcula
 
 1. Agrega entre dos y diez ubicaciones haciendo clic en el mapa o buscando y seleccionando una dirección. El servidor comprueba que cada origen esté dentro de los once municipios acordados.
