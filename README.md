@@ -21,7 +21,7 @@ Edita `.env` con las claves de Geoapify: `GEOAPIFY_API_KEY` para las solicitudes
 npm run dev
 ```
 
-Abre la dirección local que indique Vite, normalmente <http://127.0.0.1:5173>. El servidor de la API escucha en `127.0.0.1:3001` y Vite redirige `/api` hacia él. Después de modificar `.env`, reinicia el proceso. Esta configuración está pensada para uso local personal.
+Abre la dirección local que indique Vite, normalmente <http://127.0.0.1:5173>. Usa el botón de la esquina superior para cambiar entre modo claro y nocturno; el mapa cambia junto con la interfaz. El servidor de la API escucha en `127.0.0.1:3001` y Vite redirige `/api` hacia él. Después de modificar `.env`, reinicia el proceso. Esta configuración está pensada para uso local personal.
 
 ```bash
 npm test       # pruebas automatizadas

@@ -6,6 +6,7 @@ import { rankPlaces, score, type Criterion, type Place } from './ranking';
 type Origin = Point & { label: string };
 type SearchResult = Point & { label: string };
 type Route = { geometry: GeoJSON.LineString };
+type Theme = 'night' | 'light';
 const colors = ['#80bdff', '#ff9c85', '#83dfbc', '#daa0f3', '#ffd28c', '#f08cae', '#a4baff', '#f4b77e', '#a0e294', '#d9baf5'];
 const mapKey = import.meta.env.VITE_GEOAPIFY_API_KEY as string | undefined;
 const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
@@ -22,13 +23,14 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return body as T;
 }
 
-function MapView({ origins, places, routes, selected, onAdd, onSelect }: {
+function MapView({ origins, places, routes, selected, theme, onAdd, onSelect }: {
   origins: Origin[]; places: Place[]; selected: string | null;
-  routes: Route[];
+  routes: Route[]; theme: Theme;
   onAdd: (point: Point) => void; onSelect: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const mapTheme = useRef<Theme>('night');
   const onAddRef = useRef(onAdd);
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState(false);
@@ -45,16 +47,25 @@ function MapView({ origins, places, routes, selected, onAdd, onSelect }: {
     instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     instance.on('click', (event) => onAddRef.current({ lat: event.lngLat.lat, lon: event.lngLat.lng }));
     instance.on('error', () => setMapError(true));
-    instance.on('load', () => {
+    instance.on('style.load', () => {
       instance.addSource('result-area', { type: 'geojson', data: resultArea([]) });
-      instance.addLayer({ id: 'area-fill', type: 'fill', source: 'result-area', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': '#71e5c0', 'fill-opacity': 0.13 } });
-      instance.addLayer({ id: 'area-line', type: 'line', source: 'result-area', paint: { 'line-color': '#71e5c0', 'line-opacity': 0.75, 'line-width': 2, 'line-dasharray': [2, 2] } });
+      instance.addLayer({ id: 'area-fill', type: 'fill', source: 'result-area', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': '#16836a', 'fill-opacity': 0.13 } });
+      instance.addLayer({ id: 'area-line', type: 'line', source: 'result-area', paint: { 'line-color': '#16836a', 'line-opacity': 0.75, 'line-width': 2, 'line-dasharray': [2, 2] } });
       instance.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       instance.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.9 } });
       setReady(true);
     });
     return () => { instance.remove(); map.current = null; setReady(false); };
   }, []);
+
+  useEffect(() => {
+    if (!map.current || !mapKey || mapTheme.current === theme) return;
+    mapTheme.current = theme;
+    setReady(false);
+    setMapError(false);
+    const style = theme === 'light' ? 'osm-bright' : 'dark-matter';
+    map.current.setStyle(`https://maps.geoapify.com/v1/styles/${style}/style.json?apiKey=${encodeURIComponent(mapKey)}`, { diff: false });
+  }, [theme]);
 
   useEffect(() => {
     if (!map.current || !ready) return;
@@ -107,6 +118,7 @@ function MapView({ origins, places, routes, selected, onAdd, onSelect }: {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>('night');
   const [origins, setOrigins] = useState<Origin[]>([]);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<SearchResult[]>([]);
@@ -209,10 +221,15 @@ export default function App() {
     }
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-theme={theme}>
     <header className="topbar">
       <div className="brand"><span className="brand-icon">✳</span><span>juntadas<span className="brand-dot">.</span></span></div>
-      <div className="top-label"><span className="status-dot" /> Área metropolitana de Monterrey</div>
+      <div className="top-actions">
+        <div className="top-label"><span className="status-dot" /> Área metropolitana de Monterrey</div>
+        <button className="theme-toggle" type="button" onClick={() => setTheme(theme === 'night' ? 'light' : 'night')} aria-label={theme === 'night' ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno'}>
+          <span aria-hidden="true">{theme === 'night' ? '☀' : '☾'}</span> {theme === 'night' ? 'Modo claro' : 'Modo nocturno'}
+        </button>
+      </div>
     </header>
     <main className="layout">
       <section className="panel" aria-labelledby="title">
@@ -252,7 +269,7 @@ export default function App() {
         </section>}
         <footer>Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></footer>
       </section>
-      <MapView origins={origins} places={places} routes={routes} selected={selected} onAdd={addPoint} onSelect={selectPlace} />
+      <MapView origins={origins} places={places} routes={routes} selected={selected} theme={theme} onAdd={addPoint} onSelect={selectPlace} />
     </main>
   </div>;
 }
