@@ -56,3 +56,11 @@ Los datos geográficos y lugares de Geoapify dependen de sus fuentes, incluida O
 ## Documentación
 
 [Plan de desarrollo](PLAN_DESARROLLO.md): decisiones, arquitectura, algoritmo, alcance, pruebas y limitaciones. Las claves, ubicaciones y resultados no se guardan de forma persistente por la aplicación.
+
+## Despliegue en Vercel
+
+El frontend se compila con Vite; las rutas `/api/geocode`, `/api/calculate` y `/api/routes` se ejecutan como Vercel Functions de Node.js. El archivo `vercel.json` incluye los límites municipales en cada función. Para desarrollo local se mantiene el servidor de `npm run dev`.
+
+Configura `GEOAPIFY_API_KEY` como variable secreta de servidor y `VITE_GEOAPIFY_API_KEY` como variable de compilación. Usa una clave distinta para el mapa y restríngela por dominio y API en Geoapify: las variables `VITE_` son visibles para el navegador. No subas archivos `.env` al repositorio. El dominio público debe estar autorizado en la configuración de la clave del mapa.
+
+El sitio público comparte la cuota gratuita de Geoapify entre visitantes. La espera entre solicitudes del servidor se aplica por instancia y **no es un límite global**: tráfico alto o distribuido puede agotar la cuota. Supervisa el consumo y considera controles de tráfico de Vercel antes de ampliar el público; los límites del plan gratuito pueden afectar la disponibilidad.

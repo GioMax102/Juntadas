@@ -11,5 +11,5 @@
     "types": ["node", "vite/client", "geojson"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "server", "vite.config.ts"]
+  "include": ["src", "server", "api", "vite.config.ts"]
 }
