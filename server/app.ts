@@ -1,6 +1,6 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { collectRoutes, rankPlaces, routeGeometry, validPoint, withinGeometry, type Geometry, type Place, type Point } from './core';
+import { collectRoutes, rankPlaces, routeGeometry, validPoint, withinGeometry, type Geometry, type Place, type Point } from './core.js';
 
 const key = process.env.GEOAPIFY_API_KEY;
 let lastCall = Promise.resolve();
